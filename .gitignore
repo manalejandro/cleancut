@@ -1,0 +1,20 @@
+# Build artifacts
+*.o
+*.d
+cleancut
+cleancut-*.tar.gz
+dist/
+
+# Debian package build output
+*.deb
+*.udeb
+*.changes
+*.buildinfo
+*.dsc
+*.tar.xz
+debian/.debhelper/
+debian/files
+debian/cleancut/
+debian/cleancut.substvars
+debian/debhelper-build-stamp
+obj-*

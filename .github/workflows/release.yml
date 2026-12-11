@@ -1,0 +1,100 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }} package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          # GitHub-hosted ARM64 runner (free for public repositories).
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential debhelper dpkg-dev lintian
+
+      - name: Verify tag matches debian/changelog
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          DEB_VERSION="$(dpkg-parsechangelog -S Version)"
+          if [ "$TAG" != "$DEB_VERSION" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match debian/changelog version ${DEB_VERSION}."
+            echo "::error::Bump VERSION and debian/changelog before tagging."
+            exit 1
+          fi
+
+      - name: Build and test
+        run: |
+          make KCFLAGS="-Werror"
+          ./cleancut --selftest
+          make test
+
+      - name: Build Debian package
+        run: dpkg-buildpackage -us -uc -b
+
+      - name: Lintian
+        # bad-distribution-in-changes-file is Ubuntu-lintian-only: it flags
+        # the Debian 'unstable' suite used in debian/changelog.
+        run: >-
+          lintian --fail-on error
+          --suppress-tags bad-distribution-in-changes-file
+          ../cleancut_*_${{ matrix.arch }}.changes
+
+      - name: Build source tarball (amd64 only)
+        if: matrix.arch == 'amd64'
+        run: make dist
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          mv ../cleancut_*_${{ matrix.arch }}.deb dist/
+          mv cleancut-*.tar.gz dist/ 2>/dev/null || true
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: dist
+
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum ./* > "cleancut-${GITHUB_REF_NAME#v}-sha256sums.txt"
+          ls -l
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

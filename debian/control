@@ -1,0 +1,30 @@
+Source: cleancut
+Section: utils
+Priority: optional
+Maintainer: Manuel Alejandro <ale@manalejandro.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Homepage: https://github.com/manalejandro/cleancut
+Vcs-Browser: https://github.com/manalejandro/cleancut
+Vcs-Git: https://github.com/manalejandro/cleancut.git
+Rules-Requires-Root: no
+
+Package: cleancut
+Architecture: linux-any
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Description: clean duplicate, truncated and partial files from downloads
+ cleancut scans one or more directories (typically ~/Downloads) and
+ removes the clutter left behind by web browsers and download managers:
+ .
+  * exact duplicates: files with identical content (SHA-256), including
+    browser-style copies such as "file (1).pdf"
+  * truncated files: any file whose content is a strict byte prefix of a
+    larger file, whatever its name or extension
+  * stale partial downloads: *.crdownload, *.part, *.aria2 and friends
+ .
+ The largest (or with --keep newest, the most recent) copy of each group
+ is kept, the larger file of a truncated pair always survives, and files
+ modified within the last --min-age seconds are protected so downloads in
+ progress are never touched. A dry-run mode, an interactive confirmation
+ prompt and freedesktop.org trash support (--trash) make the cleanup
+ safe.

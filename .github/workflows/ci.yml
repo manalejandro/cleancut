@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential debhelper dpkg-dev lintian
+
+      - name: Build (strict warnings)
+        run: make KCFLAGS="-Werror"
+
+      - name: SHA-256 self-test
+        run: ./cleancut --selftest
+
+      - name: Integration tests
+        run: make test
+
+      - name: Build Debian package
+        run: dpkg-buildpackage -us -uc -b
+
+      - name: Lintian
+        # bad-distribution-in-changes-file is Ubuntu-lintian-only: it flags
+        # the Debian 'unstable' suite used in debian/changelog.
+        run: lintian --fail-on error --suppress-tags bad-distribution-in-changes-file ../cleancut_*_amd64.changes
+
+      - name: Install package and smoke test
+        run: |
+          sudo dpkg -i ../cleancut_*_amd64.deb
+          cleancut --version
+          cleancut --help > /dev/null
+          d="$(mktemp -d)"
+          cp /etc/hostname "$d/a.txt"
+          cp /etc/hostname "$d/a (1).txt"
+          cleancut --dry-run "$d" | grep -q "duplicate:"
+          rm -rf "$d"

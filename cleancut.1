@@ -1,0 +1,196 @@
+.TH CLEANCUT 1 "2026\-12\-11" "cleancut 1.0.0" "User Commands"
+.SH NAME
+cleancut \- remove duplicate, truncated and partial files from download folders
+.SH SYNOPSIS
+.B cleancut
+[\fIOPTION\fR]... [\fIDIRECTORY\fR]...
+.SH DESCRIPTION
+.B cleancut
+scans one or more directories (typically
+.IR ~/Downloads )
+and removes the clutter left behind by web browsers and download managers.
+Detection is content\-based; file names and extensions are only used as
+hints, never as the sole criterion. Three classes of files are removed:
+.TP
+.B Duplicates
+Two or more regular files with byte\-identical content (same size and same
+SHA\-256 digest), including browser\-style copies such as
+.IR "file (1).pdf" .
+One file per group is kept, chosen with
+.BR \-\-keep .
+.TP
+.B Truncated files
+Any file whose whole content is a strict byte prefix of a larger file is a
+cut\-off (incomplete) copy of it, whatever its name or extension. The
+larger file always survives, so no data is ever lost. Truncated copies
+modified within the last
+.B \-\-min\-age
+seconds are skipped because they may still be downloading.
+.TP
+.B Partial downloads
+Files whose name ends with an interrupted\-download extension:
+.BR .crdownload ,
+.BR .part ,
+.BR .part.meta ,
+.BR .partial ,
+.BR .aria2 ,
+.BR .!qB ,
+.BR .!ut ,
+.BR .!bt ,
+.BR .opdownload ,
+.BR .deskpart ,
+.BR .pdown ,
+.BR .fcdt ,
+.BR .download .
+They are removed once they have been idle for at least
+.B \-\-min\-age
+seconds, which protects downloads still in progress.
+.PP
+Symlinks are never followed nor deleted. Hardlinked names (several names
+for the same inode) are left untouched. Empty (0\-byte) files are never
+treated as duplicates of each other and are never deleted. Hidden files
+and directories are skipped unless
+.B \-\-hidden
+is given.
+.SH OPTIONS
+.TP
+.BR \-n ", " \-\-dry\-run
+Print the cleanup plan and delete nothing.
+.TP
+.BR \-r ", " \-\-recursive
+Recurse into subdirectories.
+.TP
+.BR \-k ", " \-\-keep " " \fIMODE\fR
+Which file of a group of identical duplicates to keep:
+.B largest
+(default; ties are broken preferring the original, non\-copy name and then
+the oldest modification time) or
+.B newest
+(the most recently modified copy).
+.I MODE
+does not apply to truncated files: the larger, complete file is always
+kept.
+.TP
+.B \-\-trash
+Move files to the freedesktop.org trash
+.RI ( $XDG_DATA_HOME/Trash
+or
+.IR ~/.local/share/Trash )
+instead of deleting them. Files on a different filesystem than the trash
+cannot be moved and are deleted permanently, with a warning.
+.TP
+.BR \-m ", " \-\-min\-size " " \fISIZE\fR
+Ignore files smaller than
+.IR SIZE .
+Accepts plain byte counts or a suffix
+.BR K ", " M ", " G ", " T
+(1024\-based, e.g.
+.BR 1M ).
+Default: 0.
+.TP
+.BR \-a ", " \-\-min\-age " " \fIAGE\fR
+Only delete partial or truncated files that have been idle for at least
+.IR AGE ,
+so downloads still in progress are protected. Accepts seconds by default
+or a suffix
+.BR s ", " m ", " h ", " d .
+Default:
+.B 300
+(5 minutes). Use
+.B 0
+to disable the guard.
+.TP
+.B \-\-hidden
+Also scan hidden files and directories (names starting with a dot).
+.TP
+.BR \-x ", " \-\-one\-file\-system
+When recursing, do not descend into directories on other filesystems.
+.TP
+.BR \-y ", " \-\-yes
+Delete without asking. Required when standard input or output is not a
+terminal; without it
+.B cleancut
+refuses to delete in non\-interactive sessions.
+.TP
+.BR \-v ", " \-\-verbose
+Report what is skipped and why (recent partial files, symlinks, other
+filesystems, scan statistics).
+.TP
+.BR \-q ", " \-\-quiet
+Only print errors.
+.TP
+.BR \-h ", " \-\-help
+Show the help text and exit.
+.TP
+.BR \-V ", " \-\-version
+Show the version and exit.
+.TP
+.B \-\-selftest
+Run SHA\-256 known\-answer tests and exit; mainly useful for packaging
+checks.
+.SH SAFETY
+Without
+.B \-\-dry\-run
+or
+.BR \-\-yes ,
+.B cleancut
+prints the plan and asks for confirmation when attached to a terminal, and
+exits with a usage error when it is not interactive. Deleting a truncated
+file can never lose data because its content is fully contained in the
+larger file that is kept. The
+.B \-\-min\-age
+guard and the refusal to touch symlinks, hardlinked names and empty files
+provide further protection.
+.SH EXIT STATUS
+.TP
+.B 0
+Success (including dry runs and an aborted confirmation prompt).
+.TP
+.B 1
+Runtime error: a directory could not be scanned, a file could not be
+deleted, ...
+.TP
+.B 2
+Usage error: bad options, or deletion attempted without
+.B \-\-yes
+in a non\-interactive session.
+.SH EXAMPLES
+.TP
+Preview what would be cleaned in the downloads folder:
+.B cleancut \-\-dry\-run ~/Downloads
+.TP
+Clean it without asking:
+.B cleancut \-\-yes ~/Downloads
+.TP
+Recursive clean of several folders, moving files to the trash:
+.B cleancut \-r \-\-trash ~/Downloads /mnt/data/incoming
+.TP
+Keep the most recent copy of identical files, ignore files under 1 MB:
+.B cleancut \-\-keep newest \-\-min\-size 1M ~/Downloads
+.SH FILES
+.TP
+.I $XDG_DATA_HOME/Trash
+(or
+.IR ~/.local/share/Trash )
+Destination of
+.BR \-\-trash ;
+metadata is stored in
+.I info/*.trashinfo
+next to the moved files, as per the freedesktop.org trash specification.
+.SH NOTES
+Duplicate detection only hashes files that share their exact size with
+another candidate, and truncated\-copy candidates are pre\-filtered with a
+SHA\-256 of their first 4 KiB, so large trees are scanned cheaply. Full
+content comparisons are only done when the cheap filters match.
+.SH BUGS
+Report bugs at
+.UR https://github.com/manalejandro/cleancut/issues
+the GitHub issue tracker
+.UE .
+.SH AUTHOR
+Manuel Alejandro
+.MT ale@manalejandro.com
+.ME
+.SH COPYRIGHT
+Copyright \(co 2026 Manuel Alejandro.
+License: MIT (see the LICENSE file in the source distribution).

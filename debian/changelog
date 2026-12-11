@@ -1,0 +1,7 @@
+cleancut (1.0.0) unstable; urgency=medium
+
+  * Initial release: content-based duplicate, truncated-copy and stale
+    partial-download cleanup with dry-run, freedesktop.org trash support,
+    recursive scanning and keep strategies.
+
+ -- Manuel Alejandro <ale@manalejandro.com>  Fri, 11 Dec 2026 12:00:00 +0000
